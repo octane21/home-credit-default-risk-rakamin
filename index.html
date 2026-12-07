@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A research-style analysis of Home Credit default risk using Logistic Regression and LightGBM.">
+  <title>Predicting Loan Default Risk — Home Credit</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172a35;
+      --muted: #647783;
+      --paper: #fffefa;
+      --canvas: #eef2f1;
+      --line: #dce5e2;
+      --teal: #087f78;
+      --teal-dark: #075e5a;
+      --mint: #e4f3ef;
+      --coral: #c45b46;
+      --gold: #d4a543;
+      --shadow: 0 18px 55px rgba(27, 55, 60, .09);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      scroll-behavior: smooth;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background:
+        radial-gradient(ellipse at 8% 2%, rgba(8, 127, 120, .08), transparent 28rem),
+        var(--canvas);
+      line-height: 1.65;
+    }
+    a { color: var(--teal-dark); }
+    .topbar {
+      position: sticky;
+      z-index: 5;
+      top: 0;
+      border-bottom: 1px solid rgba(220, 229, 226, .9);
+      background: rgba(255, 254, 250, .94);
+      backdrop-filter: blur(12px);
+    }
+    .topbar-inner {
+      max-width: 1180px;
+      margin: auto;
+      padding: 11px 26px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+    .brand {
+      color: var(--ink);
+      text-decoration: none;
+      font-size: .79rem;
+      font-weight: 800;
+      letter-spacing: .12em;
+      white-space: nowrap;
+    }
+    nav { display: flex; flex-wrap: wrap; gap: 17px; }
+    nav a {
+      color: var(--muted);
+      font-size: .78rem;
+      text-decoration: none;
+    }
+    nav a:hover { color: var(--teal-dark); }
+    main {
+      max-width: 1180px;
+      margin: 30px auto 70px;
+      padding: 0 24px;
+    }
+    .paper {
+      overflow: hidden;
+      border: 1px solid #e6e9e3;
+      border-radius: 18px;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: clamp(38px, 7vw, 82px);
+      color: #f5fbf8;
+      background:
+        radial-gradient(circle at 88% 22%, rgba(122, 213, 192, .22), transparent 15rem),
+        linear-gradient(124deg, #123b45 0%, #075e5a 65%, #087f78 100%);
+    }
+    .hero::after {
+      position: absolute;
+      right: -65px;
+      bottom: -180px;
+      width: 440px;
+      height: 440px;
+      border: 1px solid rgba(229, 249, 242, .15);
+      border-radius: 50%;
+      box-shadow: 0 0 0 42px rgba(229, 249, 242, .035), 0 0 0 88px rgba(229, 249, 242, .025);
+      content: "";
+    }
+    .eyebrow {
+      margin: 0 0 18px;
+      color: #a9ddd0;
+      font-size: .76rem;
+      font-weight: 800;
+      letter-spacing: .17em;
+      text-transform: uppercase;
+    }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 {
+      position: relative;
+      z-index: 1;
+      max-width: 820px;
+      margin-bottom: 18px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      font-weight: 500;
+      letter-spacing: -.045em;
+      line-height: 1.04;
+    }
+    .subtitle {
+      position: relative;
+      z-index: 1;
+      max-width: 720px;
+      color: #d6ece6;
+      font-size: clamp(1rem, 2vw, 1.2rem);
+    }
+    .hero-meta {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 24px;
+      margin-top: 32px;
+      color: #c6e1d9;
+      font-size: .82rem;
+    }
+    .hero-meta strong { color: #fff; }
+    .section {
+      padding: clamp(28px, 5vw, 58px) clamp(24px, 7vw, 82px);
+      border-bottom: 1px solid var(--line);
+      scroll-margin-top: 72px;
+    }
+    .section:last-child { border-bottom: 0; }
+    .section-kicker {
+      margin-bottom: 7px;
+      color: var(--teal);
+      font-size: .73rem;
+      font-weight: 850;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+    h2 {
+      margin-bottom: 18px;
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.7rem, 3.5vw, 2.45rem);
+      font-weight: 500;
+      letter-spacing: -.025em;
+      line-height: 1.2;
+    }
+    h3 {
+      margin-bottom: 9px;
+      font-size: 1rem;
+      line-height: 1.35;
+    }
+    .lead { max-width: 850px; color: #40545e; font-size: 1.05rem; }
+    .abstract {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 230px;
+      gap: 32px;
+      align-items: start;
+    }
+    .keywords {
+      padding: 17px 19px;
+      border-left: 3px solid var(--teal);
+      background: #f2f7f4;
+      color: var(--muted);
+      font-size: .86rem;
+    }
+    .keywords strong { display: block; margin-bottom: 6px; color: var(--ink); }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin: 28px 0 0;
+    }
+    .stat {
+      min-height: 112px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+    }
+    .stat strong {
+      display: block;
+      color: var(--teal-dark);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 1.8rem;
+      font-weight: 600;
+      line-height: 1.1;
+    }
+    .stat span { display: block; margin-top: 8px; color: var(--muted); font-size: .78rem; }
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 22px;
+    }
+    .dataset-overview {
+      margin-top: 26px;
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #f8faf8;
+    }
+    .dataset-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin: 0 0 18px;
+    }
+    .dataset-meta span {
+      padding: 6px 10px;
+      border: 1px solid var(--line);
+      border-radius: 30px;
+      background: #fff;
+      color: #536873;
+      font-size: .76rem;
+      font-weight: 700;
+    }
+    .dataset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .dataset-card {
+      padding: 17px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fff;
+    }
+    .dataset-card h3 { margin-bottom: 8px; color: var(--teal-dark); }
+    .dataset-card p, .dataset-card ul { margin-bottom: 0; color: #526671; font-size: .82rem; }
+    .dataset-card ul { padding-left: 18px; }
+    .dataset-card li + li { margin-top: 6px; }
+    .card {
+      padding: 22px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fff;
+    }
+    .card p:last-child { margin-bottom: 0; }
+    .card-label {
+      margin-bottom: 10px;
+      color: var(--muted);
+      font-size: .72rem;
+      font-weight: 800;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+    .callout {
+      margin-top: 22px;
+      padding: 17px 20px;
+      border-left: 4px solid var(--gold);
+      background: #fbf7eb;
+      color: #5c5138;
+      font-size: .91rem;
+    }
+    .bar-chart {
+      display: grid;
+      gap: 13px;
+      margin-top: 16px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 105px minmax(70px, 1fr) 55px;
+      gap: 12px;
+      align-items: center;
+      font-size: .82rem;
+    }
+    .bar-label { color: #526671; }
+    .bar-track { height: 12px; overflow: hidden; border-radius: 20px; background: #edf1ef; }
+    .bar { height: 100%; border-radius: inherit; background: var(--teal); }
+    .bar.high-risk { background: var(--coral); }
+    .bar-value { color: var(--ink); font-weight: 750; text-align: right; }
+    .chart-note { margin: 14px 0 0; color: var(--muted); font-size: .76rem; }
+    .importance-chart { display: grid; gap: 10px; margin: 16px 0; }
+    .importance-row {
+      display: grid;
+      grid-template-columns: minmax(155px, 210px) minmax(80px, 1fr) 64px;
+      gap: 12px;
+      align-items: center;
+      font-size: .78rem;
+    }
+    .importance-row span:first-child { color: #526671; font-weight: 650; }
+    .importance-track { height: 13px; overflow: hidden; border-radius: 20px; background: #edf1ef; }
+    .importance-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #087f78, #58b6a3); }
+    .importance-value { color: var(--ink); font-size: .74rem; font-variant-numeric: tabular-nums; text-align: right; }
+    .insight-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .segment-row {
+      display: grid;
+      grid-template-columns: minmax(175px, 1.4fr) minmax(75px, 2fr) 58px;
+      gap: 9px;
+      align-items: center;
+      font-size: .74rem;
+    }
+    .segment-label { color: #526671; }
+    .metric-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+    .metric-pair > div { padding: 14px; border-radius: 9px; background: #f3f7f5; }
+    .metric-pair strong { display: block; color: var(--teal-dark); font-size: 1.25rem; }
+    .metric-pair span { display: block; margin-top: 4px; color: var(--muted); font-size: .75rem; }
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin: 22px 0;
+      counter-reset: stage;
+    }
+    .stage {
+      position: relative;
+      min-height: 105px;
+      padding: 17px 14px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #f8faf8;
+      counter-increment: stage;
+    }
+    .stage::before {
+      display: block;
+      margin-bottom: 9px;
+      color: var(--teal);
+      content: "0" counter(stage);
+      font-size: .72rem;
+      font-weight: 850;
+      letter-spacing: .12em;
+    }
+    .stage strong { display: block; font-size: .83rem; line-height: 1.35; }
+    .stage span { display: block; margin-top: 5px; color: var(--muted); font-size: .72rem; }
+    .table-wrap { overflow-x: auto; margin: 20px 0; }
+    table { width: 100%; border-collapse: collapse; font-size: .86rem; }
+    th, td { padding: 12px 13px; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: #50636d; background: #f4f7f5; font-size: .74rem; letter-spacing: .04em; }
+    td.numeric, th.numeric { text-align: right; font-variant-numeric: tabular-nums; }
+    tr.highlight td { color: var(--teal-dark); font-weight: 750; background: #f0f8f5; }
+    .finding-number {
+      display: inline-flex;
+      width: 34px;
+      height: 34px;
+      align-items: center;
+      justify-content: center;
+      margin-right: 8px;
+      border-radius: 50%;
+      color: #fff;
+      background: var(--teal);
+      font-size: .83rem;
+      font-weight: 800;
+      vertical-align: middle;
+    }
+    .finding-value {
+      margin: 8px 0 2px;
+      color: var(--teal-dark);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 2.6rem;
+      line-height: 1;
+    }
+    .finding-caption { color: var(--muted); font-size: .8rem; }
+    .method-note, .source-note { color: var(--muted); font-size: .8rem; }
+    .source-note { margin: 0; }
+    .footer {
+      padding: 23px clamp(24px, 7vw, 82px);
+      color: var(--muted);
+      background: #f6f7f3;
+      font-size: .78rem;
+    }
+    .footer p { margin: 0; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+    @media (max-width: 760px) {
+      .topbar-inner { align-items: flex-start; flex-direction: column; gap: 5px; padding: 10px 18px; }
+      nav { gap: 8px 14px; }
+      nav a { font-size: .72rem; }
+      main { margin-top: 14px; padding: 0 12px; }
+      .paper { border-radius: 12px; }
+      .abstract { grid-template-columns: 1fr; gap: 12px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .two-col { grid-template-columns: 1fr; }
+      .insight-grid { grid-template-columns: 1fr; }
+      .dataset-grid { grid-template-columns: 1fr; }
+      .pipeline { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stage:last-child { grid-column: 1 / -1; }
+      .bar-row { grid-template-columns: 82px minmax(50px, 1fr) 48px; gap: 8px; }
+      th, td { padding: 10px 8px; }
+    }
+    @media (max-width: 420px) {
+      .stats { gap: 8px; }
+      .stat { min-height: 100px; padding: 14px; }
+      .stat strong { font-size: 1.5rem; }
+      .pipeline { gap: 7px; }
+      .stage { padding: 13px 10px; }
+      .importance-row { grid-template-columns: minmax(115px, 1.4fr) minmax(45px, 2fr) 55px; gap: 7px; }
+      .segment-row { grid-template-columns: minmax(125px, 1.4fr) minmax(40px, 2fr) 51px; gap: 6px; }
+    }
+    @media print {
+      :root { --canvas: #fff; }
+      body { background: #fff; font-size: 10pt; }
+      .topbar { position: static; border: 0; }
+      nav { display: none; }
+      main { max-width: none; margin: 0; padding: 0; }
+      .paper { border: 0; border-radius: 0; box-shadow: none; }
+      .hero, .stat, .card, .stage, .callout, th, tr.highlight td {
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      .section { padding: 28px 36px; break-inside: avoid; }
+      .hero { padding: 42px 36px; }
+      a { color: inherit; text-decoration: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#opening">HOME CREDIT · RESEARCH</a>
+      <nav aria-label="Report navigation">
+        <a href="#abstract">Abstract</a>
+        <a href="#context">Background &amp; data</a>
+        <a href="#method">Methods</a>
+        <a href="#results">Results</a>
+        <a href="#discussion">Discussion</a>
+        <a href="#references">References</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="opening">
+    <article class="paper">
+      <header class="hero">
+        <p class="eyebrow">Research report · credit risk modeling</p>
+        <h1>Predicting Loan Default Risk</h1>
+        <p class="subtitle">Evaluating Logistic Regression and LightGBM on Home Credit Default Risk application data</p>
+        <div class="hero-meta">
+          <span><strong>Project:</strong> Home Credit Default Risk</span>
+          <span><strong>Focus:</strong> credit risk classification</span>
+          <span><strong>Project material:</strong> 2026</span>
+        </div>
+      </header>
+
+      <section class="section" id="abstract">
+        <p class="section-kicker">Research summary</p>
+        <h2>Abstract</h2>
+        <div class="abstract">
+          <p class="lead">
+            This study develops models to rank loan applicants by default risk for Home Credit.
+            The training data is highly imbalanced: only about 8.1% of applications are labeled
+            as defaults. Two approaches are compared using stratified 5-fold cross-validation,
+            with ROC-AUC as the primary metric. LightGBM achieves a ROC-AUC of 0.7529 and a
+            PR-AUC of 0.2337, slightly higher than Logistic Regression (0.7406 and 0.2141,
+            respectively). Descriptive analysis finds that the lowest EXT_SOURCE composite-score
+            quintile has a default rate 7.6 times that of the highest quintile. These findings
+            support risk ranking, but are not sufficient to establish that the model is ready
+            for credit decisions without further validation and business-impact evaluation.
+          </p>
+          <aside class="keywords">
+            <strong>Keywords</strong>
+            credit risk · default · class imbalance · LightGBM · interpretability
+          </aside>
+        </div>
+        <div class="stats" aria-label="Key figures">
+          <div class="stat"><strong>307,511</strong><span>training applications</span></div>
+          <div class="stat"><strong>8.1%</strong><span>default target prevalence</span></div>
+          <div class="stat"><strong>0.7529</strong><span>LightGBM 5-fold ROC-AUC</span></div>
+          <div class="stat"><strong>7.6×</strong><span>V.Low to V.High EXT_SOURCE default-rate ratio</span></div>
+        </div>
+      </section>
+
+      <section class="section" id="context">
+        <p class="section-kicker">01 · context</p>
+        <h2>Background and data</h2>
+        <p class="lead">
+          Credit assessment must balance two risks: approving an application that later defaults
+          and rejecting an applicant who could have repaid. Because defaults are the minority
+          class, accuracy alone can give a misleading impression of model quality.
+        </p>
+        <div class="two-col">
+          <div class="card">
+            <p class="card-label">Data source</p>
+            <h3>Home Credit loan applications</h3>
+            <p>The Kaggle competition dataset contains <strong>10 CSV files</strong>. The main table is split into <code>application_train.csv</code> (307,511 rows, 122 columns, including TARGET) and <code>application_test.csv</code> (48,744 rows, 121 columns, without labels); each row represents one loan application.</p>
+            <p class="source-note">Application features cover demographics, financial circumstances, employment, and external scores. The competition also provides linked credit-history tables described below.</p>
+          </div>
+          <div class="card">
+            <p class="card-label">Target distribution</p>
+            <h3>Substantial class imbalance</h3>
+            <div class="bar-chart" role="img" aria-label="Non-default 91.9 percent and default 8.1 percent">
+              <div class="bar-row"><span class="bar-label">Non-default</span><div class="bar-track"><div class="bar" style="width:91.9%"></div></div><span class="bar-value">91.9%</span></div>
+              <div class="bar-row"><span class="bar-label">Default</span><div class="bar-track"><div class="bar high-risk" style="width:8.1%"></div></div><span class="bar-value">8.1%</span></div>
+            </div>
+            <p class="chart-note">Calculated from the notebook's TARGET distribution; a majority-class-only baseline would already achieve about 91.9% accuracy.</p>
+          </div>
+        </div>
+        <div class="dataset-overview">
+          <h3>Dataset structure from Kaggle</h3>
+          <p class="source-note">The Kaggle data page reports 346 columns across the files and a total download size of 2.68 GB. The files are organized around application-level records and related historical credit activity.</p>
+          <div class="dataset-meta" aria-label="Kaggle dataset summary">
+            <span>10 CSV files</span>
+            <span>346 columns (Kaggle summary)</span>
+            <span>2.68 GB total</span>
+            <span>Competition rules apply</span>
+          </div>
+          <div class="dataset-grid">
+            <div class="dataset-card">
+              <h3>Application tables</h3>
+              <p><code>application_train.csv</code> contains the TARGET label; <code>application_test.csv</code> does not. Each row represents one application in the sample.</p>
+            </div>
+            <div class="dataset-card">
+              <h3>External credit bureau</h3>
+              <ul>
+                <li><code>bureau.csv</code>: previous credits reported to the Credit Bureau, with one row per reported credit.</li>
+                <li><code>bureau_balance.csv</code>: monthly balances for those previous bureau credits.</li>
+              </ul>
+            </div>
+            <div class="dataset-card">
+              <h3>Home Credit history</h3>
+              <ul>
+                <li><code>previous_application.csv</code>: previous Home Credit loan applications.</li>
+                <li><code>POS_CASH_balance.csv</code> and <code>credit_card_balance.csv</code>: monthly snapshots of prior POS/cash loans and credit cards.</li>
+                <li><code>installments_payments.csv</code>: repayment records, including missed installments.</li>
+              </ul>
+            </div>
+            <div class="dataset-card">
+              <h3>Reference and submission files</h3>
+              <p><code>HomeCredit_columns_description.csv</code> documents fields across the tables, while <code>sample_submission.csv</code> provides the competition submission format.</p>
+            </div>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>Model scope in this report.</strong> Although the Kaggle dataset includes linked
+          bureau and repayment-history tables, the reported notebook experiment models the
+          application tables only. The additional history tables are part of the available
+          dataset, but are not joined into the model metrics shown here.
+        </div>
+        <div class="callout">
+          <strong>Evaluation implications.</strong> ROC-AUC measures ranking performance across
+          thresholds, while PR-AUC focuses more on the infrequent positive class. Both are more
+          informative than accuracy alone for this dataset.
+        </div>
+      </section>
+
+      <section class="section" id="method">
+        <p class="section-kicker">02 · approach</p>
+        <h2>Methods</h2>
+        <p>
+          The notebook engineers application-level features, preprocesses numeric and categorical
+          variables with suitable transformations, and compares a linear baseline with tree
+          boosting to capture non-linear patterns.
+        </p>
+        <div class="pipeline" aria-label="Modeling pipeline">
+          <div class="stage"><strong>Application data</strong><span>Labeled training and unlabeled test sets</span></div>
+          <div class="stage"><strong>Feature engineering</strong><span>Age, employment duration, financial ratios, aggregated flags</span></div>
+          <div class="stage"><strong>Preprocessing</strong><span>Imputation, numeric scaling, categorical one-hot encoding</span></div>
+          <div class="stage"><strong>Modeling</strong><span>Logistic Regression &amp; LightGBM</span></div>
+          <div class="stage"><strong>Evaluation</strong><span>Stratified 5-fold CV and threshold analysis</span></div>
+        </div>
+        <div class="two-col">
+          <div class="card">
+            <p class="card-label">Features and preprocessing</p>
+            <ul>
+              <li>Derived features include <code>AGE_YEARS</code>, <code>YEARS_EMPLOYED</code>, credit-to-income and annuity ratios, and aggregated binary flags.</li>
+              <li>Numeric values are median-imputed; StandardScaler is applied in the Logistic Regression pipeline.</li>
+              <li>Categorical values are imputed with the most frequent value and transformed with OneHotEncoder.</li>
+              <li>LightGBM uses class weighting to address target imbalance.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <p class="card-label">Evaluation design</p>
+            <ul>
+              <li>StratifiedKFold with 5 folds preserves target proportions within each fold.</li>
+              <li>ROC-AUC is the primary selection metric; PR-AUC and F1 are secondary metrics.</li>
+              <li>F1 in the model summary uses a 0.50 threshold. The notebook also evaluates alternative thresholds.</li>
+              <li>For illustrative cost analysis, the notebook assumes a false-negative cost 5 times that of a false positive; this is a simulation assumption, not an observed business cost.</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="results">
+        <p class="section-kicker">03 · findings</p>
+        <h2>Experimental results</h2>
+        <h3>Model comparison</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Model</th><th class="numeric">ROC-AUC</th><th class="numeric">PR-AUC</th><th class="numeric">F1</th><th>Notes</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>Logistic Regression</td><td class="numeric">0.7406</td><td class="numeric">0.2141</td><td class="numeric">0.2555</td><td>Baseline, balanced class weights</td></tr>
+              <tr class="highlight"><td>LightGBM</td><td class="numeric">0.7529</td><td class="numeric">0.2337</td><td class="numeric">0.2653</td><td>Highest score on all three metrics</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="method-note">
+          LightGBM fold ROC-AUC scores: 0.7494, 0.7585, 0.7503, 0.7572, and 0.7492
+          (mean 0.7529; standard deviation 0.0041). The ROC-AUC improvement over Logistic
+          Regression is +0.0122.
+        </p>
+        <div class="two-col" style="margin-top:22px">
+          <div class="card">
+            <p class="card-label"><span class="finding-number">1</span>Composite external score</p>
+            <div class="finding-value">7.6×</div>
+            <p class="finding-caption">Default-rate ratio: V.Low versus V.High quintile.</p>
+            <div class="bar-chart" role="img" aria-label="EXT_SOURCE default rates: V.Low 18.72 percent, Low 9.31 percent, Medium 5.91 percent, High 3.95 percent, V.High 2.48 percent">
+              <div class="bar-row"><span class="bar-label">V.Low</span><div class="bar-track"><div class="bar high-risk" style="width:93.6%"></div></div><span class="bar-value">18.72%</span></div>
+              <div class="bar-row"><span class="bar-label">Low</span><div class="bar-track"><div class="bar high-risk" style="width:46.6%"></div></div><span class="bar-value">9.31%</span></div>
+              <div class="bar-row"><span class="bar-label">Medium</span><div class="bar-track"><div class="bar" style="width:29.6%"></div></div><span class="bar-value">5.91%</span></div>
+              <div class="bar-row"><span class="bar-label">High</span><div class="bar-track"><div class="bar" style="width:19.8%"></div></div><span class="bar-value">3.95%</span></div>
+              <div class="bar-row"><span class="bar-label">V.High</span><div class="bar-track"><div class="bar" style="width:12.4%"></div></div><span class="bar-value">2.48%</span></div>
+            </div>
+            <p class="chart-note">The composite score is the mean of EXT_SOURCE_1, EXT_SOURCE_2, and EXT_SOURCE_3; each quintile contains about 61.5 thousand applications. Supporting evidence: Pearson correlations with TARGET are −0.1553, −0.1605, and −0.1789, respectively; all three Kruskal–Wallis tests report p &lt; 0.001.</p>
+          </div>
+          <div class="card">
+            <p class="card-label"><span class="finding-number">2</span>Age separates risk more than leverage</p>
+            <div class="finding-value">1.3×</div>
+            <p class="finding-caption">Applicants under 30 with high leverage: 10.90% default rate vs. 8.07% overall (1.3×).</p>
+            <div class="bar-chart" role="img" aria-label="Default rates: age 30 or older, lower leverage 7.67 percent, n 192451; age 30 or older, high leverage 7.01 percent, n 69874; under 30, lower leverage 11.54 percent, n 38183; under 30, high leverage 10.90 percent, n 7003">
+              <div class="segment-row"><span class="segment-label">Age ≥30 · lower leverage</span><div class="bar-track"><div class="bar" style="width:63.9%"></div></div><span class="bar-value">7.67%</span></div>
+              <div class="segment-row"><span class="segment-label">Age ≥30 · high leverage</span><div class="bar-track"><div class="bar" style="width:58.4%"></div></div><span class="bar-value">7.01%</span></div>
+              <div class="segment-row"><span class="segment-label">Age &lt;30 · lower leverage</span><div class="bar-track"><div class="bar high-risk" style="width:96.2%"></div></div><span class="bar-value">11.54%</span></div>
+              <div class="segment-row"><span class="segment-label">Age &lt;30 · high leverage</span><div class="bar-track"><div class="bar high-risk" style="width:90.8%"></div></div><span class="bar-value">10.90%</span></div>
+            </div>
+            <p class="chart-note">High leverage means CREDIT_INCOME_RATIO above the 75th percentile. Within both age groups, the high-leverage subgroup has a slightly lower observed default rate. This simple split therefore does not support an added risk uplift from the leverage rule. Group sizes, in chart order: 192,451; 69,874; 38,183; and 7,003.</p>
+          </div>
+        </div>
+        <div class="card" style="margin-top:22px">
+          <p class="card-label">Which features matter most?</p>
+          <h3>LightGBM feature importance by gain</h3>
+          <p class="source-note">The notebook's gain-based ranking is led by external scores. Bar lengths are scaled to the highest gain shown; values are copied from the notebook output.</p>
+          <div class="importance-chart" role="img" aria-label="LightGBM gain importance: EXT_SOURCE_3 255201; EXT_SOURCE_2 226779; EXT_SOURCE_1 92922; AMT_CREDIT 45358; AMT_GOODS_PRICE 41946; AMT_ANNUITY 38093; DAYS_LAST_PHONE_CHANGE 22857; Higher education 19911; OWN_CAR_AGE 19864; CODE_GENDER_F 13385">
+            <div class="importance-row"><span>EXT_SOURCE_3</span><div class="importance-track"><span style="width:100%"></span></div><strong class="importance-value">255,201</strong></div>
+            <div class="importance-row"><span>EXT_SOURCE_2</span><div class="importance-track"><span style="width:88.9%"></span></div><strong class="importance-value">226,779</strong></div>
+            <div class="importance-row"><span>EXT_SOURCE_1</span><div class="importance-track"><span style="width:36.4%"></span></div><strong class="importance-value">92,922</strong></div>
+            <div class="importance-row"><span>AMT_CREDIT</span><div class="importance-track"><span style="width:17.8%"></span></div><strong class="importance-value">45,358</strong></div>
+            <div class="importance-row"><span>AMT_GOODS_PRICE</span><div class="importance-track"><span style="width:16.4%"></span></div><strong class="importance-value">41,946</strong></div>
+            <div class="importance-row"><span>AMT_ANNUITY</span><div class="importance-track"><span style="width:14.9%"></span></div><strong class="importance-value">38,093</strong></div>
+            <div class="importance-row"><span>DAYS_LAST_PHONE_CHANGE</span><div class="importance-track"><span style="width:9.0%"></span></div><strong class="importance-value">22,857</strong></div>
+            <div class="importance-row"><span>Higher education</span><div class="importance-track"><span style="width:7.8%"></span></div><strong class="importance-value">19,911</strong></div>
+            <div class="importance-row"><span>OWN_CAR_AGE</span><div class="importance-track"><span style="width:7.8%"></span></div><strong class="importance-value">19,864</strong></div>
+            <div class="importance-row"><span>CODE_GENDER_F</span><div class="importance-track"><span style="width:5.2%"></span></div><strong class="importance-value">13,385</strong></div>
+          </div>
+          <div class="callout">
+            <strong>How to read this.</strong> EXT_SOURCE_1/2/3 are normalized scores from external
+            data sources. Their negative correlations with TARGET indicate that higher scores are
+            associated with lower default rates in this dataset. Credit amount, goods price, and
+            annuity are also prominent model signals. Gain shows how much a feature contributes
+            to tree splits; it does not show direction or causality. In the Kaggle column
+            dictionary, AMT_CREDIT is the loan amount, AMT_GOODS_PRICE is the financed goods
+            price for consumer loans, AMT_ANNUITY is the loan annuity, and DAYS_LAST_PHONE_CHANGE
+            records how many days before application the client changed phone. CODE_GENDER_F
+            also appears in the top ten, which makes fairness review essential before any
+            operational use of the model.
+          </div>
+        </div>
+
+        <div class="insight-grid" style="margin-top:22px">
+          <div class="card">
+            <p class="card-label">Supporting evidence · feature checks</p>
+            <h3>Signal strength varies by feature</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Feature</th><th>Notebook evidence</th></tr></thead>
+                <tbody>
+                  <tr><td>EXT_SOURCE_3</td><td>Top gain (255,201); Pearson r = −0.1789; Kruskal–Wallis p &lt; 0.001</td></tr>
+                  <tr><td>EXT_SOURCE_2</td><td>2nd gain (226,779); Pearson r = −0.1605; p &lt; 0.001</td></tr>
+                  <tr><td>EXT_SOURCE_1</td><td>3rd gain (92,922); Pearson r = −0.1553; p &lt; 0.001</td></tr>
+                  <tr><td>AGE_YEARS</td><td>Pearson r = −0.0782; p &lt; 0.001</td></tr>
+                  <tr><td>CREDIT_INCOME_RATIO</td><td>Pearson r = −0.0077; Kruskal–Wallis p = 0.312</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="chart-note">The notebook also generated global SHAP summary and beeswarm plots using a 1,000-row sample. Correlation and importance are descriptive evidence, not causal effects.</p>
+          </div>
+          <div class="card">
+            <p class="card-label">Business insight · threshold trade-off</p>
+            <h3>Changing the threshold changes who gets flagged</h3>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Threshold</th><th class="numeric">Precision</th><th class="numeric">Recall</th><th class="numeric">F1</th></tr></thead>
+                <tbody>
+                  <tr><td>0.50</td><td class="numeric">16.51%</td><td class="numeric">67.50%</td><td class="numeric">0.2653</td></tr>
+                  <tr class="highlight"><td>0.65 · best F1</td><td class="numeric">22.89%</td><td class="numeric">43.12%</td><td class="numeric">0.2991</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="chart-note">At 0.65, fewer flagged applications are false alarms (higher precision), but more defaults are missed (lower recall). The notebook's separate cost simulation selects 0.70 under an assumed 5:1 false-negative/false-positive cost ratio; its 106,130 total is in simulation penalty units, not currency.</p>
+          </div>
+        </div>
+
+        <div class="business-section" style="margin-top:28px">
+          <p class="section-kicker">Business application</p>
+          <h3>Business insights and implications</h3>
+          <div class="insight-grid">
+            <div class="card">
+              <p class="card-label">Insight 1 · risk segmentation</p>
+              <p><strong>Evidence:</strong> Default rates fall from 18.72% in the lowest EXT_SOURCE composite quintile to 2.48% in the highest (7.6× ratio).</p>
+              <p><strong>Business implication:</strong> Use score bands to prioritize manual review and allocate review capacity. Do not auto-reject applicants solely from this descriptive association; monitor score availability and changes over time.</p>
+            </div>
+            <div class="card">
+              <p class="card-label">Insight 2 · operating threshold</p>
+              <p><strong>Evidence:</strong> Threshold 0.65 gives the notebook's best F1 (0.2991), with 22.89% precision and 43.12% recall; at 0.50, recall is 67.50% but precision is 16.51%.</p>
+              <p><strong>Business implication:</strong> Select an operating point based on verified default-loss costs, false-alarm costs, and analyst capacity. Treat the notebook's 0.70 cost-based threshold as a scenario only, since its 5:1 cost ratio is assumed.</p>
+            </div>
+            <div class="card">
+              <p class="card-label">Insight 3 · age and leverage</p>
+              <p><strong>Evidence:</strong> Young applicants show higher observed default rates, but the high-leverage groups are slightly lower-risk than their lower-leverage counterparts within both age bands; CREDIT_INCOME_RATIO has Kruskal–Wallis p = 0.312.</p>
+              <p><strong>Business implication:</strong> Do not deploy a “young + high leverage” rejection rule from this analysis. Validate the pattern on new data and assess fairness and regulatory requirements before using demographic segments in decisions.</p>
+            </div>
+            <div class="card">
+              <p class="card-label">Insight 4 · model drivers</p>
+              <p><strong>Evidence:</strong> External scores, loan amount, goods price, and annuity rank highly by LightGBM gain; CODE_GENDER_F is also among the top ten features.</p>
+              <p><strong>Business implication:</strong> Develop human-readable reason codes for review and audit performance across relevant customer groups. Feature importance alone does not justify a policy rule or establish causality.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="discussion">
+        <p class="section-kicker">04 · interpretation</p>
+        <h2>Discussion, limitations, and implications</h2>
+        <div class="two-col">
+          <div>
+            <h3>Implications for decision-making</h3>
+            <p>
+              LightGBM modestly outperforms the baseline and could help prioritize applications
+              for review. However, a PR-AUC of 0.2337 and F1 of 0.2653 leave substantial room
+              to improve default identification. Threshold selection should reflect review
+              capacity and the actual business costs of errors.
+            </p>
+            <p>
+              Default rates decrease monotonically from 18.72% in the lowest EXT_SOURCE
+              composite quintile to 2.48% in the highest. In the age-by-leverage breakdown,
+              younger applicants have higher observed default rates, but the high-leverage group
+              is not riskier than its lower-leverage counterpart within either age band.
+            </p>
+          </div>
+          <div>
+            <h3>Limitations</h3>
+            <ul>
+              <li>The reported model uses one application table; additional credit-history tables are not part of the main model comparison.</li>
+              <li>External scores and customer segments show descriptive associations, not causal effects.</li>
+              <li>Evaluation uses cross-validation on the training data; no external test or drift-monitoring results are reported.</li>
+              <li>The cost simulation uses an assumed 5:1 penalty ratio and is not an estimate of actual financial loss.</li>
+              <li>Notebook outputs should be reproduced before they are used as the basis for deployment.</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>Recommended next steps.</strong> Reproduce the end-to-end pipeline, validate on a
+          temporally separate holdout if available, calibrate probabilities, measure impact using
+          actual business costs, and audit fairness and model stability before implementation.
+        </div>
+      </section>
+
+      <section class="section" id="conclusion">
+        <p class="section-kicker">05 · conclusion</p>
+        <h2>Conclusion</h2>
+        <p class="lead">
+          In the notebook experiment, LightGBM is the stronger of the two candidates across
+          ROC-AUC, PR-AUC, and F1, although its gains over Logistic Regression are modest. The
+          composite external score shows strong descriptive risk separation. The notebook's
+          age-by-leverage breakdown suggests age is a clearer risk separator than the chosen
+          high-leverage cutoff; it does not support the initial claim that combining the two
+          creates an additional risk lift. These results support using the model as a
+          decision-support tool—not as a replacement for validation, credit policy, or human
+          review.
+        </p>
+      </section>
+
+      <section class="section" id="references">
+        <p class="section-kicker">Sources and notes</p>
+        <h2>References</h2>
+        <ol>
+          <li>Project notebook: <a href="https://github.com/octane21/home-credit-default-risk-rakamin">home_credit_app_only.ipynb</a> (source of the referenced pipeline and metric outputs).</li>
+          <li>Home Credit Default Risk, Kaggle competition data page: <a href="https://www.kaggle.com/competitions/home-credit-default-risk/data">kaggle.com/competitions/home-credit-default-risk/data</a>.</li>
+        </ol>
+        <div class="callout">
+          <strong>Source consistency note.</strong> This page uses the calculated notebook outputs,
+          rather than every claim in the slide summary. The notebook reports a 7.6× EXT_SOURCE
+          risk ratio (not 7.3×) and a 1.3× risk ratio for the young, high-leverage segment
+          (not 3.5×). Treat these as provisional figures until the full analysis is reproduced
+          and verified.
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p>Prepared as a research-style presentation based on the available project artifacts. All reported metrics and findings are cited from the available notebook outputs.</p>
+      </footer>
+    </article>
+  </main>
+</body>
+</html>
